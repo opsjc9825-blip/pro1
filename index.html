@@ -1792,7 +1792,8 @@ function app(el,start){
     if(cls=='net'&&typeof navigator!=='undefined'&&navigator.onLine===false)return ['需要联网才能生成讲解','连上网络后再重试。'];return f};
   const gupd=id=>{const a=find(id);if(!a)return;const pc=Math.round(a.n/Math.max(1,a.t)*100);
     if(scr=='gen'&&arg==id){const b=$('.bar i');if(b)b.style.width=pc+'%';const g=$('.gt');if(g)g.innerHTML=`<span>${a.n}/${a.t}句</span><span>${pc}%</span>`;const m=$('.gen img'),u=MOON.h[ph8(a.n/a.t)];if(m&&m.src!=u)m.src=u}
-    const r=$(`[data-j="${id}"]`);if(r)r.textContent=a.n?`${a.n}/${a.t}句`:`${a.t} 句`};
+    const r=$(`[data-j="${id}"]`);if(r){r.textContent=a.n?`${a.n}/${a.t}句`:`${a.t} 句`;
+      const m=r.closest('button')?.querySelector('.mn');if(m&&a.p==null&&a.n>0&&a.n<a.t){m.classList.add('rk');m.style.setProperty('--k',String(a.n/a.t))}}};
   const redrawGen=()=>{if($('.sheet'))return;if(['gen','batch','home'].includes(scr)&&!$('.pg-dots'))draw()};
   const runGen=async()=>{const j=job();if(!j||j.running||j.fail)return;if(!ownArt(j.q[0]))return;j.running=true;
     try{for(;;){
