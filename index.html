@@ -33,7 +33,7 @@ svg{display:block;width:23px;height:23px;flex:none;fill:none;stroke:currentColor
 /* 顶部：没有边，也不折射，时间和电池后面基本盖满，过了灵动岛中下部再化开，到它下沿附近没有。两层毛玻璃叠着：::before 轻的铺到底，::after 重的铺到时间下沿，各自按 --f 这段长度缓缓隐掉，所以越往下越清楚 */
 /* 内容滑到它后面才出现（--o2），底色跟着后面走：橙色画面还在后面就是画面的橙，滑走时按滚动量过渡到页面底色（--tk 从 1 到 0），都是 strip() 算；.nt 是没有状态栏，不画 */
 :is(.scr:has(>.pg),.sb)::before,:is(.scr:has(>.pg),.sb)::after{content:"";position:absolute;pointer-events:none;opacity:var(--o2,0);--m:linear-gradient(#000 calc(100% - var(--f)),#000000f0 calc(100% - var(--f)*.85),#000000c7 calc(100% - var(--f)*.7),#00000080 calc(100% - var(--f)*.5),#00000038 calc(100% - var(--f)*.3),#0000000f calc(100% - var(--f)*.15),#0000);-webkit-mask:var(--m);mask:var(--m)}
-:is(.scr:has(>.pg),.sb)::before{background:color-mix(in srgb,color-mix(in srgb,var(--sky) calc(var(--tk,0)*100%),var(--bg)) var(--a,50%),#0000);-webkit-backdrop-filter:blur(1.2px);backdrop-filter:blur(1.2px)}:is(.scr:has(>.pg),.sb)::after{-webkit-backdrop-filter:blur(2.6px);backdrop-filter:blur(2.6px)}
+:is(.scr:has(>.pg),.sb)::before{background:color-mix(in srgb,color-mix(in srgb,var(--sky) calc(var(--tk,0)*100%),var(--bg)) var(--a,50%),#0000);-webkit-backdrop-filter:blur(0.6px);backdrop-filter:blur(0.6px)}:is(.scr:has(>.pg),.sb)::after{-webkit-backdrop-filter:blur(1.3px);backdrop-filter:blur(1.3px)}
 .scr:has(>.pg)::before,.scr:has(>.pg)::after{z-index:5;left:0;right:0;top:0;height:calc(var(--st)*.84);--f:calc(var(--st)*.3);--a:54%}.scr:has(>.pg)::after{height:calc(var(--st)*.78);--f:calc(var(--st)*.2)}
 .scr:has(>.pg-wait)::before,.scr:has(>.pg-wait)::after{opacity:0}.scr.nt::before,.scr.nt::after,.scr:has(>.pg>.sb)::before,.scr:has(>.pg>.sb)::after{display:none}
 /* 顶上的画面：里面的字和月亮停住不动，纸卡滑上来盖住它们 */
