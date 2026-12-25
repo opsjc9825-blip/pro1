@@ -953,20 +953,21 @@ const Glass=(()=>{
     if(!m)return null;
     if(p.auth==='anthropic'){
       return {url:base+'/messages',method:'POST',headers:{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','Content-Type':'application/json'},
-        body:JSON.stringify({model:m,max_tokens:4096,messages:[{role:'user',content:String(prompt)}]})};
+        body:JSON.stringify({model:m,max_tokens:8192,messages:[{role:'user',content:String(prompt)}]})};
     }
     if(p.auth==='x-goog-api-key'){
       return {url:base+'/models/'+encodeURIComponent(m)+':generateContent',method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:String(prompt)}]}]})};
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:String(prompt)}]}],generationConfig:{maxOutputTokens:8192}})};
     }
     return {url:base+'/chat/completions',method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-      body:JSON.stringify({model:m,messages:[{role:'user',content:String(prompt)}],max_tokens:4096,stream:false})};
+      body:JSON.stringify({model:m,messages:[{role:'user',content:String(prompt)}],max_tokens:8192,stream:false})};
   }
   // 提示词：只回可 JSON.parse 的数组；i 是全局句号，c 按短语切、z 整句译文、p 搭配三条；词义与上下文一致、不得编造
   function genPrompt(sents,start){
     var lines=[];for(var k=0;k<sents.length;k++)lines.push((start+k)+'. '+String(sents[k]).trim());
     return '你是英语精读助手。请为下面每一句英文生成三层讲解。\n'+
       '只输出一个 JSON 数组，不要输出解释、标题或 Markdown 代码块，数组必须能被 JSON.parse 直接解析。\n'+
+      'JSON 字符串里出现的双引号必须写成 \\"（也可以改用中文引号「」）；不要输出 Markdown 代码块、不要输出数组以外的任何文字；p 的说明每条不超过 16 个字。\n'+
       '每个元素对应一句，格式：{"i":句子编号,"c":[["英文词块","中文"],...],"z":"整句译文","p":[["搭配","中文意思","说明"],...]}\n'+
       '要求：\n'+
       '1. 每句一个元素，i 必须等于给定编号，不能少句、不能多句，按编号递增排列。\n'+
@@ -1004,12 +1005,35 @@ const Glass=(()=>{
     for(var j=0;j<x.p.length;j++){var q=x.p[j];if(!Array.isArray(q)||q.length!==3||typeof q[0]!=='string'||!q[0].trim()||typeof q[1]!=='string'||!q[1].trim()||typeof q[2]!=='string')return false}
     return true;
   }
+  // 配对扫描：从第一个 [ 起，按字符串感知的花括号配对切出完整对象文本（坏 JSON 时才用）
+  function scanGenObjs(s){
+    var a=s.indexOf('[');if(a<0)return [];
+    var out=[],d=0,st=-1,inS=false,esc=false;
+    for(var i=a;i<s.length;i++){var ch=s[i];
+      if(inS){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')inS=false;continue}
+      if(ch==='"'){inS=true;continue}
+      if(ch==='{'){if(d===0)st=i;d++}
+      else if(ch==='}'){if(d>0){d--;if(d===0&&st>=0){out.push(s.slice(st,i+1));st=-1}}}
+      else if(ch===']'&&d===0)break;
+    }
+    return out;
+  }
   // 解析模型文本：去 ``` 围栏 → parse → 校验句数/编号/形状；缺句、多句、坏 JSON、形状不合都报原因
+  // JSON.parse 失败时做配对扫描回收：只收从 start 起连续、形状合格的 k 项（1<=k<count）作部分成功，不合格/跳号一律不塞
   function parseGenArray(text,start,count){
     var s=String(text==null?'':text).trim();
     s=s.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
     if(s[0]!=='['){var a=s.indexOf('['),b=s.lastIndexOf(']');if(a>=0&&b>a)s=s.slice(a,b+1)}
-    var arr;try{arr=JSON.parse(s)}catch{return {ok:false,reason:'不是合法 JSON'}}
+    var arr;try{arr=JSON.parse(s)}catch{
+      if(count>0){var raw=scanGenObjs(s),got=[];
+        for(var m=0;m<raw.length;m++){var o=null;try{o=JSON.parse(raw[m])}catch{}
+          if(!genItemOk(o)||o.i!==start+got.length)break;
+          got.push({i:o.i,c:o.c,z:o.z,p:o.p})}
+        if(got.length>=count)return {ok:true,items:got.slice(0,count)};
+        if(got.length)return {ok:true,partial:true,items:got};
+      }
+      return {ok:false,reason:'不是合法 JSON'};
+    }
     if(!Array.isArray(arr))return {ok:false,reason:'不是 JSON 数组'};
     if(!(count>0))return {ok:false,reason:'没有待生成句子'};
     var want=[];for(var k=0;k<count;k++)want.push(start+k);
@@ -1021,6 +1045,25 @@ const Glass=(()=>{
       by[x.i]=x}
     var out=[];for(var j=0;j<want.length;j++){var q=by[want[j]];if(!q)return {ok:false,reason:'缺句：'+want[j]};out.push({i:q.i,c:q.c,z:q.z,p:q.p})}
     return {ok:true,items:out};
+  }
+  // 取一块讲解：发请求 → 抽文本 → 解析；parse/形状/句数失败时把块对半拆（6→3→1，最多降两级）重发，成功路径只发一次请求
+  // opt.fetch(req) → Promise<{status,txt}>；opt.onTry(count) 每次请求前回调（用于重置超时）
+  async function genBlock(p,key,model,sents,start,cnt,opt){
+    var o=opt||{},fx=o.fetch,tries=[],c=Math.max(1,+cnt||1),reason='响应里没有文本';
+    for(;;){
+      tries.push(c);if(o.onTry)o.onTry(c);
+      var req=buildGenRequest(p,key,model,genPrompt(sents.slice(start,start+c),start));
+      if(!req)return {ok:false,cls:'mod',reason:'请求形状不对',count:c,tries:tries};
+      var r=null;try{r=await fx(req)}catch(e){return {ok:false,cls:'net',reason:'请求失败',count:c,tries:tries}}
+      if(!(r&&r.status>=200&&r.status<300))return {ok:false,cls:classify(p,r?r.status:null,r?r.txt:''),reason:'HTTP '+(r?r.status:'-'),count:c,tries:tries};
+      var js=null;try{js=JSON.parse(r.txt)}catch{}
+      var content=js?extractGenText(p,js):null;
+      var pr=content==null?{ok:false,reason:'响应里没有文本'}:parseGenArray(content,start,c);
+      if(pr.ok)return {ok:true,partial:!!pr.partial,items:pr.items,count:c,tries:tries};
+      reason=pr.reason;
+      if(c<=1)return {ok:false,cls:'fmt',reason:reason,count:c,tries:tries};
+      c=Math.max(1,Math.floor(c/2));
+    }
   }
   // 读回缓存时只认从第 0 句开始连续合法的条目，坏块丢掉
   function normGen(list,n){
@@ -1060,7 +1103,7 @@ const Glass=(()=>{
   }
   return {all:all,get:get,buildTestRequest:buildTestRequest,classify:classify,runTest:runTest,mask:mask,
     blockSize:blockSize,genModel:genModel,buildGenRequest:buildGenRequest,genPrompt:genPrompt,extractGenText:extractGenText,
-    genItemOk:genItemOk,parseGenArray:parseGenArray,normGen:normGen,sentPrompt:sentPrompt,parseSent:parseSent};
+    genItemOk:genItemOk,parseGenArray:parseGenArray,genBlock:genBlock,normGen:normGen,sentPrompt:sentPrompt,parseSent:parseSent};
 });
 
 // 词典查询口径（纯函数，不碰 DOM）：原词 → 小写去 's → 词条 →（没有就）变形反查 → 查不到
@@ -1759,22 +1802,16 @@ function app(el,start){
       const p=provNow(),k=keyNow();
       if(!p||!k||!k.key){j.fail=true;j.cls='bad';break}
       if(typeof navigator!=='undefined'&&navigator.onLine===false){j.fail=true;j.cls='net';break}
-      const start=gen.length,cnt=Math.min(Providers.blockSize(total),total-start),chunk=sents.slice(start,start+cnt);
-      const req=Providers.buildGenRequest(p,k.key,k.model||p.model,Providers.genPrompt(chunk,start));
-      if(!req){j.fail=true;j.cls='mod';break}
-      const ac=new AbortController(),tm=setTimeout(()=>{try{ac.abort()}catch{}},60000);j.ac=ac;
-      let res=null,txt='';
-      try{res=await fetch(req.url,{method:req.method,headers:req.headers,body:req.body,signal:ac.signal});txt=await res.text()}
-      catch(e){clearTimeout(tm);j.ac=null;if(S.job!==j||j.fail)break;j.fail=true;j.cls=Providers.classify(p,null,'');break}
+      const start=gen.length,cnt=Math.min(Providers.blockSize(total),total-start);
+      // 整块失败（parse/形状/句数）由 genBlock 自动降块重试（6→3→1），成功路径只发一次请求
+      const ac=new AbortController();let tm=null;j.ac=ac;
+      const bump=()=>{if(tm)clearTimeout(tm);tm=setTimeout(()=>{try{ac.abort()}catch{}},60000)};
+      const out=await Providers.genBlock(p,k.key,k.model||p.model,sents,start,cnt,{onTry:bump,fetch:req=>fetch(req.url,{method:req.method,headers:req.headers,body:req.body,signal:ac.signal}).then(res=>res.text().then(txt=>({status:res.status,txt})))});
       clearTimeout(tm);j.ac=null;
       if(S.job!==j||j.fail)break;
-      if(!(res.status>=200&&res.status<300)){j.fail=true;j.cls=Providers.classify(p,res.status,txt);break}
-      let js=null;try{js=JSON.parse(txt)}catch{}
-      const content=js?Providers.extractGenText(p,js):null;
-      const pr=content==null?{ok:false,reason:'响应里没有文本'}:Providers.parseGenArray(content,start,cnt);
-      if(!pr.ok){j.fail=true;j.cls='fmt';j.detail=pr.reason;break}
+      if(!out.ok){j.fail=true;j.cls=out.cls;if(out.cls==='fmt')j.detail=out.reason;break}
       const before=artGen(a).slice(),prevState=a.state;
-      a.gen=before.concat(pr.items);
+      a.gen=before.concat(out.items);
       const done=artGen(a).length>=total;if(done){a.state='ready';a.when='今天'}
       if(JSON.stringify(DB).length>GEN_LIMIT||!saveDB()){a.gen=before;a.state=prevState;j.fail=true;j.cls='full';break}
       gupd(id);
