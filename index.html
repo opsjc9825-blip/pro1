@@ -301,6 +301,8 @@ h1{font:500 30px/1.2 var(--zh);padding:8px 4px 14px}.pg h2{font:500 20px/1.3 var
    --pi 离边多远（负数是往外放，给没有底色的行用），--pr 圆角，--pc 颜色；新加的按钮归到下面一类就行，不写就是文字按钮的小圆条 */
 :root{--prs:light-dark(#2a1a0f17,#00000057)}
 :where(button){position:relative;isolation:isolate}button::after{content:"";position:absolute;z-index:-1;inset:var(--pi,5px -9px);border-radius:var(--pr,99px);background:var(--pc,var(--prs));opacity:0;transition:opacity .3s;pointer-events:none}button:enabled:active::after{opacity:1;transition:none}
+/* 勾选/开关类控件不要按压变暗（老板 2026-12-25 真机提）：只关掉它们自己那块按压底，全局规则不动 */
+button[role=checkbox]::after,button[role=switch]::after{opacity:0!important}
 /* 卡片里的行 */.rw,.cuts li>button:not(.txtb){--pi:4px -12px;--pr:16px}.fh{--pi:4px;--pr:16px}.rl>button{--pi:4px -14px;--pr:14px}.chk{--pi:2px -8px;--pr:12px}
 /* 单独成卡的 */.art{--pi:4px;--pr:14px}.it>button:first-child{--pi:-9px -12px;--pr:14px}
 /* 首页写在月面上的 */.home .art{--pi:5px -12px;--pr:16px}.home .plan{--pi:3px -12px;--pr:14px}.home .deck{--pi:-7px -12px -5px;--pr:18px}
