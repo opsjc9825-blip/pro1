@@ -99,7 +99,7 @@ h1{font:500 30px/1.2 var(--zh);padding:8px 4px 14px}.pg h2{font:500 20px/1.3 var
 .sent{flex:none;margin:auto 0;font:calc(var(--fs)*var(--ek)*var(--fk))/1.46 var(--en);text-wrap:pretty}.bk .sent{margin:0;font-size:calc(22px*var(--ek)*var(--fk))}
 .sent .source-flash{--source-yellow:light-dark(#ffda557d,#f8cc4c59);border-radius:.2em;background:var(--source-yellow);transition-property:none;animation:source-highlight 1.9s ease-out both}
 @keyframes source-highlight{0%,24%{background:var(--source-yellow)}100%{background:transparent}}
-.w{cursor:pointer;border-radius:4px}.w:active,.w.now{background:var(--tint)}.w.kept{text-decoration:underline 2px var(--acc);text-underline-offset:.22em}
+.w[data-w]{cursor:pointer;border-radius:4px}.w[data-w]:active,.w[data-w].now{background:var(--tint)}.w[data-w].kept{text-decoration:underline 2px var(--acc);text-underline-offset:.22em}
 .turn{will-change:transform;position:absolute;z-index:3;left:14px;top:8px;min-height:44px;padding:0 10px;font-size:14px;color:var(--soft);display:flex;align-items:center;gap:6px}.turn svg{width:18px;height:18px}
 .lay{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font:calc(19px*var(--fk))/1.7 var(--zh)}.lay h3{font:14px/1.5 var(--ui);color:var(--soft);margin-bottom:4px}.chs{display:flex;flex-wrap:wrap;gap:12px 16px}.chs div>span{display:block;font:calc(20px*var(--ek)*var(--fk))/1.35 var(--en)}.chs small{display:block;font:calc(17px*var(--fk))/1.45 var(--zh);color:var(--gl)}
 .ph+.ph{margin-top:14px}.ph b{display:block;font:500 calc(21px*var(--ek)*var(--fk))/1.35 var(--en)}.ph span{color:var(--gl)}
@@ -535,10 +535,11 @@ button[role=checkbox]::after,button[role=switch]::after{opacity:0!important}
 .sky.h-e .pin>.ground{scroll-margin-top:var(--st);color:#1d110d;outline-color:light-dark(#9c4123,#50200f);text-decoration-color:light-dark(#f4eddc,#e8dcc3);caret-color:light-dark(#b8461f,#4a1d10);border-color:light-dark(#f0a56c,#b85a30)}
 /* 文章名：五种标题字，设置里选，写在 html 的 data-tf 上：不写或 0 流动斜体，1 杂志细斜，2 浓墨粗衬线，3 古书斜体，4 老电影海报；--lh 行高，--tk 字距，--mw 在 18 Pro 上的最大字号，别的机型按屏宽等比。断行、字号由 e.js 的 title() 算；.ln 是一行，b 是一个字母；这里只负责排版和读屏，看得见的字由 bend() 画在 .type 画布上，滑动时不动，月球盖上来 */
 .sky.h-e h1{width:auto;--tk:0;--lh:1.02;--mw:96;font:italic 300 var(--fs,80px)/var(--lh) "Fraunces",var(--mix);letter-spacing:calc(var(--tk)*1em);color:light-dark(#1d110d,#f4eddc);-webkit-text-fill-color:transparent;padding:0;white-space:nowrap}
-.sky.h-e h1 .ln{display:block}.sky.h-e h1 .w,.sky.h-e h1 b{display:inline-block;font-weight:inherit}
+.sky.h-e h1 .ln{display:block}.sky.h-e h1 .title-word,.sky.h-e h1 b{display:inline-block;font-weight:inherit}
 
 :root[data-tf="1"] .sky.h-e h1{--lh:1.16;font-family:"Noto Serif Display",var(--mix)}:root[data-tf="2"] .sky.h-e h1{--lh:1.18;font-style:normal;font-weight:400;font-family:"Gloock",var(--mix)}:root[data-tf="3"] .sky.h-e h1{--lh:1.04;font-weight:400;font-family:"Sorts Mill Goudy",var(--mix)}:root[data-tf="4"] .sky.h-e h1{--lh:1.12;font-style:normal;font-weight:400;font-family:"Limelight",var(--mix)}
-.sky.h-e .pin>h1{left:36px}
+/* 文字层只负责排版和读屏，触摸交给下方画布和月面手势。 */
+.sky.h-e .pin>h1{left:36px;pointer-events:none}
 
 </style>
 </head><body>
@@ -838,7 +839,8 @@ float k=v*.6+st*.4-(1.-l)*1.12;gl_FragColor=vec4(mix(base,c,clamp(k/max(.07,fw*1
     const w=text.trim().split(/\s+/),u=w.map(x=>ms(x)+TK*x.length),sp=ms(' ')+TK,n=min(w.length,13);let best=null;
     for(let m=0;m<1<<n-1;m++){const L=[[]];let W1=0,x=0;w.forEach((_,i)=>{L[L.length-1].push(i);x+=u[i]+(L[L.length-1].length>1?sp:0);W1=max(W1,x);if(i<n-1&&m>>i&1){L.push([]);x=0}});const s=min(W/W1,H/(L.length*LH),MX),v=s*(1-.17*L.length);if(!best||v>best.v)best={v,s,L}}
     const fs=floor(best.s*10)/10,M=g.measureText('H');h.style.setProperty('--fs',fs+'px');h.style.marginTop=max(0,(H-best.L.length*fs*LH)*.5).toFixed(1)+'px';h.setAttribute('aria-label',text);
-    h.innerHTML=best.L.map(l=>`<span class="ln" aria-hidden="true">${l.map(i=>`<span class="w">${[...w[i]].map((c,j,a)=>`<b${j?` style="margin-left:${(ms(a[j-1]+c)-ms(a[j-1])-ms(c)).toFixed(3)}em"`:''}>${esc(c)}</b>`).join('')}</span>`).join(' ')}</span>`).join('');
+    // 只用于量字和换行，不能复用正文查词按钮的 .w。
+    h.innerHTML=best.L.map(l=>`<span class="ln" aria-hidden="true">${l.map(i=>`<span class="title-word">${[...w[i]].map((c,j,a)=>`<b${j?` style="margin-left:${(ms(a[j-1]+c)-ms(a[j-1])-ms(c)).toFixed(3)}em"`:''}>${esc(c)}</b>`).join('')}</span>`).join(' ')}</span>`).join('');
     const A=M.fontBoundingBoxAscent/100||.99,B=M.fontBoundingBoxDescent/100||.31;return{fs,base:(LH-A-B)/2+A,n:best.L.length}}
   return{name:'月面',clay,
     html:c=>`<canvas class="ground" role="img" aria-label="${c.N} 句读了 ${c.done?c.N:c.i} 句"></canvas><h1 lang="${c.tl||'en'}">${c.t}</h1>`,
@@ -2808,7 +2810,7 @@ function app(el,start){
       <h2>阅读</h2><div class="grp"><button class="rw" role="switch" aria-checked="${S.btns}" data-a="sw" data-k="btns"><span>开启操作按键：原句卡</span><i class="sw"></i></button><button class="rw" role="switch" aria-checked="${S.more}" data-a="sw" data-k="more"><span>开启操作按键：讲解卡</span><i class="sw"></i></button><button class="rw" role="switch" aria-checked="${S.snd}" data-a="sw" data-k="snd"><span>音效</span><i class="sw"></i></button><div class="opt">滑动动效${seg('fx',FX)}<div class="fxd f-${S.fx}" aria-hidden="true"><div class="m"><i></i><i></i><i></i><i></i><i></i><i></i><s></s></div></div></div>${row('手势教程','','demo')}</div>
       <h2>模型</h2><div class="grp">${S.web?row('接入模型','从主屏幕打开后才能接入','needhome'):row((S.model&&Providers.get(S.model)?.name)||'接入模型',S.model?esc(keySummary(S.model))+'，API key仅储存本地':'用你自己的API key','go','model')}${row('接入教程','','go','guide')}</div>
       <h2>数据</h2><div class="grp">${row('导出生词本','md、csv 或 pdf','exp','w')}${row('导出语料库','md、csv 或 pdf','exp','p')}${S.web?'':row('已生成的文章','查看和清理讲解','go','cache')+row('批量生成','提前生成，离线状态也可阅读','batch')}${row('换设备迁移','导出或导入备份文件，不含API key','go','move')}</div>
-      <h2>关于</h2><p class="meta">PRO1 v84<span id="offline-status" role="status"></span></p><div class="grp">${row('词典和例句来源','ECDICT、Open English WordNet、Tatoeba','lic')}${row('用户协议','','terms')}${row('隐私说明','API key存在哪，我们统计什么','go','priv')}</div></div>${tabs()}</div>`},
+      <h2>关于</h2><p class="meta">PRO1 v84-03.1<span id="offline-status" role="status"></span></p><div class="grp">${row('词典和例句来源','ECDICT、Open English WordNet、Tatoeba','lic')}${row('用户协议','','terms')}${row('隐私说明','API key存在哪，我们统计什么','go','priv')}</div></div>${tabs()}</div>`},
     read:()=>`<div class="scr"><i class="egz" aria-hidden="true"></i><header class="hd"><button class="ico" data-a="quit" aria-label="返回文章列表">${ic('x')}</button><div class="prog"><i style="width:${Math.min(i+1,N)/N*100}%"></i></div><span class="cnt">${Math.min(i+1,N)} / ${N}</span><div class="read-tools" role="group" aria-label="阅读工具"><button class="ico nb" data-a="note" aria-label="写笔记">${ic('pen')}</button><button class="ico" data-a="prev" aria-label="上一句" ${i?'':'disabled'}>${ic('up')}</button><button class="ico" data-a="full" aria-label="全文">${ic('all')}</button>${askButton()}</div></header><div class="swipe"><div class="rail"><div class="stage"></div></div></div><footer class="ft"></footer></div>`};
   const colKey=(n,j)=>JSON.stringify([CUR,n,ex1(n).p[j]?.[0]]);
   const L={1:()=>`<h3>逐词对应</h3><div class="chs">${(ex1(i).c||[]).map(x=>`<div><span lang="en">${words(x[0])}</span><small>${esc(x[1])}</small></div>`).join('')}</div>`,2:()=>`<h3>译文</h3><p>${esc(ex1(i).z||'')}</p>`,3:()=>`<h3>搭配</h3>${(ex1(i).p||[]).map((p,j)=>{
@@ -3243,7 +3245,7 @@ function app(el,start){
           DB.studyWords=previous;return;
         }
         Snd.play(S.kept.has(b)?'favAdd':'favDel');
-        el.querySelectorAll('.w').forEach(w=>w.classList.toggle('kept',S.kept.has(dlook(w.dataset.w))));
+        el.querySelectorAll('.w').forEach(w=>{if(w.dataset.w)w.classList.toggle('kept',S.kept.has(dlook(w.dataset.w)))});
         word(k,en,all,true);
       }else return;
       e.stopPropagation();
@@ -4020,7 +4022,9 @@ function app(el,start){
 
   let mute=0;const put=(n,k,v)=>{if(n.style.getPropertyValue(k)!=v)n.style.setProperty(k,v)};
   el.addEventListener('click',e=>{if(e.timeStamp<mute){e.stopPropagation();e.preventDefault()}},true);
-  el.addEventListener('click',e=>{if(e.timeStamp<mute)return;const sl=e.target.closest('.slip');if(sl&&+sl.dataset.n<lay)return undo(+sl.dataset.n);const w=e.target.closest('.w');if(w){close();w.classList.add('now');return word(w.dataset.w)}
+  el.addEventListener('click',e=>{if(e.timeStamp<mute)return;const sl=e.target.closest('.slip');if(sl&&+sl.dataset.n<lay)return undo(+sl.dataset.n);
+    const w=e.target.closest('.w[data-w]');
+    if(w?.dataset.w){close();w.classList.add('now');return word(w.dataset.w)}
     const s=e.target.closest('[data-set]');if(s){const k=s.dataset.set;S[k]=k=='size'||k=='tf'?+s.dataset.v:s.dataset.v;all();return}
     const b=e.target.closest('[data-a],.rib');if(!b)return;b.classList.contains('rib')?fav():A[b.dataset.a](b)});
   // 分段条点完常常整页重画：先记下滑块在哪，画完让新的滑块从那里滑过去
@@ -4028,7 +4032,7 @@ function app(el,start){
   el.addEventListener('click',e=>{const g=e.target.closest('.seg'),x=thx(g);sf=x==null?null:{k:g.dataset.k,x}},true);
   const segMove=()=>{if(!sf)return;const q=sf;sf=null;const g=[...el.querySelectorAll('.seg')].find(g=>g.dataset.k==q.k&&!g.closest('.pg-out')),t=g?.querySelector('.th');if(!t||still())return;t.style.transition='none';t.style.transform=`translateX(${q.x}px)`;t.getBoundingClientRect();t.style.transition=t.style.transform=''};
   el.addEventListener('click',segMove);
-  el.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.classList.contains('w'))e.target.click();if(e.key=='Escape')dismiss()});
+  el.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches('.w[data-w]'))e.target.click();if(e.key=='Escape')dismiss()});
   // T17：阅读底栏“难以战胜”（[data-a=hard]）与“轻松干掉 / 下一句”（[data-a=next]）按下时整面变灰。
   // 样式在 more.css 的 .ft [data-a=…].pressing::after；这里统一切换 .pressing：主指针按下即亮，拖出按钮范围即灭（拖回可恢复），
   // 松手、pointercancel、指针离开窗口、失焦、切后台都清；键盘 Space/Enter 按住期间也亮。只认 el 内 .ft 里的这两个按钮，
