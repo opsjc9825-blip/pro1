@@ -1,4 +1,4 @@
-const current='pro1trial-6388cb17f68dca6f';
+const current='pro1trial-80a8268e5a75a2d2';
 const assets=['./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
